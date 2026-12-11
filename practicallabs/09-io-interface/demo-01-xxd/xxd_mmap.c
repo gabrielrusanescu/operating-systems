@@ -29,31 +29,39 @@ int main(int argc, char *argv[])
 	 * for writing: check in `man 2 mmap` what that asks of the way it is
 	 * opened.
 	 */
-
+	int fd1 = open(argv[1], O_RDONLY);
+	int fd2 = open(argv[2], O_WRONLY | O_CREAT, 0644);
 	/*
 	 * TODO 2: find out the size of the input, with fstat().  dump_size()
 	 * says how large the dump of a file of that size is.
 	 */
-
+	struct stat s;
+	fstat(fd1, &s);
+	_off_t size = s.st_size;
 	/*
 	 * TODO 3: give the output file the size of the dump.  Writing to
 	 * memory cannot make a file longer.
 	 */
 
+	ftruncate(fd2, size);
 	/*
 	 * TODO 4: map the input, to be read, and the output, to be written,
 	 * so that what is written to the memory ends up in the file.  mmap()
 	 * refuses a length of 0: decide what the program does with an empty
 	 * input.
 	 */
-
+	char *faddr1 = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd1, 0);
+	char *faddr2 = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd2, 0);
 	/*
 	 * TODO 5: the loop, over two arrays: no call reads and no call
 	 * writes.  format_line() takes its bytes straight from the input
 	 * mapping, and memcpy() puts the line in the output mapping.
 	 */
-
+	memcpy(faddr2, faddr1, size);
 	/* TODO 6: unmap both, and close both. */
-
+	munmap(faddr1, size);
+	munmap(faddr2, size);
+	close(fd1);
+	close(fd2);
 	return 0;
 }
