@@ -17,11 +17,15 @@ static int num_threads;
  * TODO 1: Declare what the threads share: whose turn it is, a mutex, and
  * a condition variable.
  */
+pthread_mutex_t mutex;
+pthread_cond_t cond;
+static int thread;
 
 void turns_init(int count)
 {
 	num_threads = count;
-
+	pthread_mutex_init(&mutex, NULL);
+	turn_take(0);
 	/* TODO 1: the first turn is thread 0's. */
 }
 
@@ -32,6 +36,10 @@ void turns_init(int count)
 void turn_take(int id)
 {
 	/* ... */
+	pthread_mutex_lock(&mutex);
+	while(id != thread)
+		pthread_cond_wait(&cond);
+	pthread_mutex_unlock(&mutex);
 }
 
 /*

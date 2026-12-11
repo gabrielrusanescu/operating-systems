@@ -22,6 +22,7 @@ struct tree {
 	struct node *root;	/* NULL when the tree is empty            */
 	size_t size;		/* number of nodes                        */
 	/* TODO 1: a mutex that protects the two fields above, and the nodes. */
+	pthread_mutex_t tree_mutex;
 };
 
 struct tree *tree_create(void)
@@ -35,7 +36,7 @@ struct tree *tree_create(void)
 	tree->root = NULL;
 	tree->size = 0;
 	/* TODO 1: Initialize the mutex. */
-
+	pthread_mutex_init(&tree->tree_mutex, NULL);
 	return tree;
 }
 
@@ -53,6 +54,7 @@ void tree_destroy(struct tree *tree)
 {
 	destroy_nodes(tree->root);
 	/* TODO 1: Destroy the mutex. */
+	pthread_mutex_destroy(&tree->tree_mutex);
 	free(tree);
 }
 
@@ -89,12 +91,14 @@ static struct node *insert_node(struct node *node, int key, int *inserted)
  */
 int tree_insert(struct tree *tree, int key)
 {
+	pthread_mutex_lock(&tree->tree_mutex);
 	int inserted = 0;
 
 	tree->root = insert_node(tree->root, key, &inserted);
 	if (inserted)
 		tree->size++;
 
+	pthread_mutex_unlock(&tree->tree_mutex);
 	return inserted;
 }
 
@@ -142,11 +146,11 @@ static struct node *remove_node(struct node *node, int key, int *removed)
 int tree_remove(struct tree *tree, int key)
 {
 	int removed = 0;
-
+	pthread_mutex_lock(&tree->tree_mutex);
 	tree->root = remove_node(tree->root, key, &removed);
 	if (removed)
 		tree->size--;
-
+	pthread_mutex_unlock(&tree->tree_mutex);
 	return removed;
 }
 
@@ -156,21 +160,27 @@ int tree_remove(struct tree *tree, int key)
  */
 int tree_contains(struct tree *tree, int key)
 {
+	pthread_mutex_lock(&tree->tree_mutex);
 	struct node *node;
 
 	node = tree->root;
 	while (node != NULL) {
-		if (key == node->key)
+		if (key == node->key){
+			pthread_mutex_unlock(&tree->tree_mutex);
 			return 1;
+		}
 		node = key < node->key ? node->left : node->right;
 	}
-
+	pthread_mutex_unlock(&tree->tree_mutex);
 	return 0;
 }
 
 /* TODO 4: The size and the walk are read by one thread while others write. */
 size_t tree_size(struct tree *tree)
 {
+	pthread_mutex_lock(&tree->tree_mutex);
+	size_t localsz = tree->size;
+	pthread_mutex_unlock(&tree->tree_mutex);
 	return tree->size;
 }
 
@@ -187,5 +197,7 @@ static void walk_nodes(struct node *node, void (*visit)(int key, void *arg),
 
 void tree_walk(struct tree *tree, void (*visit)(int key, void *arg), void *arg)
 {
+	pthread_mutex_lock(&tree->tree_mutex);
 	walk_nodes(tree->root, visit, arg);
+	pthread_mutex_unlock(&tree->tree_mutex);
 }
