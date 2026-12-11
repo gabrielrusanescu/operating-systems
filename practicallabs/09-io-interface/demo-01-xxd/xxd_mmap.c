@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
 	 */
 	struct stat s;
 	fstat(fd1, &s);
-	_off_t size = s.st_size;
+	loff_t size = s.st_size;
 	/*
 	 * TODO 3: give the output file the size of the dump.  Writing to
 	 * memory cannot make a file longer.
