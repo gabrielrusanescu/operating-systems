@@ -13,7 +13,7 @@
 
 set -u
 
-readonly LAST_SESSION=6
+readonly LAST_SESSION=9
 
 # Terminal colours, but only when the output is a terminal: piping the report
 # into a file or a pager should not fill it with escape sequences.
@@ -156,8 +156,9 @@ check_time() {
 	fi
 }
 
-# The inline assembly of session 02 and the exploits of session 05 are written
-# for x86-64 Linux, and will not work anywhere else.
+# The inline assembly of session 02, the exploits of session 05 and the
+# prebuilt executables of session 08 are for x86-64 Linux, and will not work
+# anywhere else.
 check_arch() {
 	local machine
 	machine=$(uname -m)
@@ -263,6 +264,37 @@ check_session_06() {
 	check_command ps
 }
 
+check_session_07() {
+	heading "Session 07 -- Parallelizing Execution"
+	check_command strace
+	check_command md5sum
+	check_command nproc
+	check_command valgrind optional "needed by the further work of the bonus task"
+}
+
+check_session_08() {
+	heading "Session 08 -- Troubleshooting Concurrency"
+	check_arch
+	check_command gdb
+	check_command ps
+	check_command nproc
+	check_command valgrind optional "needed for Helgrind, in the binary tree task and the further work"
+}
+
+check_session_09() {
+	heading "Session 09 -- The I/O Interface. File I/O"
+	check_command strace
+	check_command xxd
+	check_command cmp
+	check_command diff
+	check_command od
+	check_command stat
+	check_command tac
+	check_command tail
+	check_command tr
+	check_command stty optional "needed by the password task"
+}
+
 # The package that provides a tool, for the package manager this machine uses.
 # A tool with no entry is its own package, which is true of most of them.
 package_for() {
@@ -271,6 +303,19 @@ package_for() {
 	case "$tool" in
 	ar | nm | objdump | size | readelf)
 		echo binutils
+		;;
+	md5sum | nproc | od | stat | tac | tail | tr | stty)
+		echo coreutils
+		;;
+	cmp | diff)
+		echo diffutils
+		;;
+	xxd)
+		case "$manager" in
+		dnf) echo vim-common ;;
+		pacman) echo vim ;;
+		*) echo xxd ;;
+		esac
 		;;
 	ps)
 		case "$manager" in
@@ -371,6 +416,9 @@ main() {
 		check_session_04
 		check_session_05
 		check_session_06
+		check_session_07
+		check_session_08
+		check_session_09
 	else
 		check_common
 		"check_session_$(printf '%02d' "$session")"

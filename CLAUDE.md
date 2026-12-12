@@ -35,6 +35,9 @@ Inside a **lab** session, the directory-name prefix is the task type, and it is 
 * `NN-<name>/` — core exercise, solved individually or in teams, in numeric order.
 * `bonus-<name>/` — optional; for students who finish early, or as homework.
 
+A demo or a bonus task may be numbered too, `demo-01-<name>/` and `bonus-01-<name>/`, as in session 08, where the titles carry the number as well (`Demo 01:`, `Exercise 01:`, `Bonus 01:`) and each task README names its directory in a `**Directory**:` line under the tools.
+The type is still the prefix; the number only orders the task among its kind.
+
 A **lecture** session is laid out by kind rather than by task type, and both halves use the same three directories:
 
 * `media/` — the figures the READMEs and the slides show, one subdirectory per part of the lecture (`02-software-stack/`, `03-kernel/`, …).
@@ -170,7 +173,7 @@ See `scripts/README.md` for the details.
 
 ## State of the content
 
-Labs 01–06 and lectures 01–05 are written; labs 07–12 and lectures 06–12 are skeleton directories holding nothing but a `README.md` with a title.
+Labs 01–09 and lectures 01–10 are written; labs 10–12 and lectures 11–12 are skeleton directories holding nothing but a `README.md` with a title.
 The three assignments and the `info/` pages are written; `extra/` is only a title.
 `dev/restructure-sessions.txt`, `dev/restructure-sessions-2.txt` and `dev/extra-prompt-restructure.txt` are the specifications of the layout, and they are the authority when this file is ambiguous.
 Use `content/labs/01-software-stack-*` as the model for everything.
@@ -178,6 +181,12 @@ Use `content/labs/01-software-stack-*` as the model for everything.
 * Session 05 (`content/labs/05-memory-security-*`) is a CTF session: `-live/` holds the public challenge files (`chall.c`, `chall`, task README), and `-full/<task>/` holds the write-up plus the whole `build`/`publish`/`deploy`/`solve` Docker pipeline, the `flag`, and the reference `exploit.py`.
   The flags and exploits are the one piece of secret material inside a task tree — see `content/labs/05-memory-security-full/INSTRUCTOR.md` before touching the archive tooling.
   They are safe on the website because only `README.md` files become pages and only the suffixes in `ASSET_SUFFIXES` are copied alongside them, so a `flag` file is neither.
+* Session 08 (`content/labs/08-concurrency-*`) is built of challenges: in each task a prebuilt `chall` runs the functions of a shared library that the student repairs, and prints an encrypted flag when the library is right.
+  `-live/<task>/` holds `chall`, its source with the key taken out of `flag.h`, the header and the broken library; `-full/<task>/` holds the reference library, the complete `flag.h`, the `flag`, and `make test`.
+  The live executables are produced from the full half by `content/labs/08-concurrency-full/utils/publish.sh`, and `flag.h` by `utils/gen_flag.py`; see that session's `INSTRUCTOR.md` before changing a `chall.c`, a header or a flag.
+* Session 09 (`content/labs/09-io-interface-*`) is back to ordinary coding exercises, numbered within each kind as in session 08 (`demo-01-xxd/`, `01-copy-file/`, `bonus-01-tr/`).
+  Its skeletons are nearly empty on purpose: they check the arguments and describe each step in a `TODO`, and the variables, calls and checks are the student's; every reference solution has a `test.sh` that compares it with the system's own tool (`xxd`, `tac`, `tail`, `tr`, `stat`).
+  `04-persistent-db` starts from the reference solution of session 07's `bonus-synchronized-db`.
 * Lecture 01 (`content/lectures/01-software-stack-*`) is the model for a lecture, the way lab 01 is the model for a lab: seven parts, seven demos, fifteen figures, and a deck in each half.
   Its `-full/old/` staging directory has been harvested and deleted.
 * Lecture 02 (`content/lectures/02-os-types-interface-*`) follows the same layout; its demos are grouped into subdirectories per part (`02-os-interface/syscalls/`, `04-optimize-os-interface/sendfile/`, …), and the `-live/` half mirrors them with a command-sheet `README.md` each.
