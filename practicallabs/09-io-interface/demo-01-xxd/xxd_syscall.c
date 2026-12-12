@@ -26,15 +26,21 @@ int main(int argc, char *argv[])
 	 * writing, with open(). Use flags to specify the "mode" from fopen
 	 * (see `man fopen` for equivalents).
 	 */
-
+	int fd1 = open(argv[1], O_RDONLY);
+	int fd2 = open(argv[2], O_WRONLY | O_CREAT, 0644);
 	/*
 	 * TODO 2: the loop of xxd_stdio.c, with read() and write().  They
 	 * return a number of bytes, and that number can be negative.
 	 */
+	while((n = read(fd1, data, BYTES_PER_LINE)) > 0){
+
+	}
 
 	/* TODO 3: was it the end of the file, or an error? */
 
-	/* TODO 4: close both files. */
 
+	/* TODO 4: close both files. */
+	close(fd1);
+	close(fd2);
 	return 0;
 }
