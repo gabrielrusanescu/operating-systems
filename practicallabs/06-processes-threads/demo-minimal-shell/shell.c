@@ -62,6 +62,8 @@ static void run_command(const char *command)
 
 	if (pid == 0) {
 		execlp(command, command, NULL);
+		perror("eroare execlp");
+		exit(EXIT_FAILURE);
 	}
 
 	/*
