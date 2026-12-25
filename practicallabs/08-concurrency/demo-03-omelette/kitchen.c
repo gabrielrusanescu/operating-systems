@@ -29,9 +29,11 @@ void kitchen_init(void)
  */
 void egg_create(void)
 {
+	pthread_mutex_lock(&lock);
 	basket_put_egg();
 	eggs++;
 	pthread_cond_signal(&enough_eggs);
+	pthread_mutex_unlock(&lock);
 }
 
 /*
@@ -46,10 +48,11 @@ void egg_create(void)
 void omelette_make(void)
 {
 	pthread_mutex_lock(&lock);
-	if (eggs < EGGS_PER_OMELETTE)
+	while (eggs < EGGS_PER_OMELETTE)
 		pthread_cond_wait(&enough_eggs, &lock);
-	pthread_mutex_unlock(&lock);
+	//pthread_mutex_unlock(&lock);
 
 	basket_take_eggs();
 	eggs -= EGGS_PER_OMELETTE;
+	pthread_mutex_unlock(&lock);
 }
