@@ -34,6 +34,8 @@ struct region {
  *
  * TODO 1: declare and initialize a mutex to protect it.
  */
+pthread_mutex_t mutex;
+//pthread_mutex_init(&mutex, NULL);
 static size_t total;
 
 /* Seconds since some fixed point in the past; only differences mean anything. */
@@ -110,12 +112,25 @@ static size_t count_matches(const char *buf, size_t len, const char *needle)
  * critical section as short as it can be.
  */
 
+void *search(void* arg){
+	struct region *r = arg;
+	size_t g = count_matches(r->start, r->len, r->needle);
+	pthread_mutex_lock(&mutex);
+	total += g;
+	pthread_mutex_unlock(&mutex);
+	return NULL;
+}
+
 int main(int argc, char *argv[])
 {
 	const char *data, *needle;
 	double t_start, t_end;
 	int nthreads;
 	size_t size;
+	pthread_t threads[MAX_THREADS];
+	struct region regions[MAX_THREADS];
+	size_t chunk, nlen, st, end;
+	int i;
 
 	if (argc != 4) {
 		fprintf(stderr, "Usage: %s <file> <word> <threads>\n", argv[0]);
@@ -145,8 +160,21 @@ int main(int argc, char *argv[])
 	 * TODO 4: start one thread per region.
 	 * TODO 5: join every thread; only then is `total` complete.
 	 */
-	total = count_matches(data, size, needle);
-
+	pthread_mutex_init(&mutex, NULL);
+	chunk = size/nthreads; nlen = strlen(needle);
+	for(int i = 0; i<nthreads; ++i){
+		st = i*chunk;
+		end = (i==nthreads-1)?size:st+chunk;
+		end += nlen-1;
+		if(end>size) end = size;
+		regions[i].start = data+st;
+		regions[i].len=end-st;
+		regions[i].needle = needle;
+		pthread_create(&threads[i], NULL, search, &regions[i]);
+	}
+	//total = count_matches(data, size, needle);
+	for(int i = 0; i < nthreads; ++i) pthread_join(threads[i], NULL);
+	pthread_mutex_destroy(&mutex);
 	t_end = now();
 
 	printf("%zu matches, %d thread(s), %.3f s\n", total, nthreads, t_end - t_start);
