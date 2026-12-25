@@ -70,14 +70,14 @@ void queue_put(struct queue *queue, long item)
 {
 	pthread_mutex_lock(&queue->lock);
 
-	if (queue->count == queue->capacity)
+	while (queue->count == queue->capacity)
 		pthread_cond_wait(&queue->changed, &queue->lock);
 
 	queue->items[queue->tail] = item;
 	queue->tail = (queue->tail + 1) % queue->capacity;
 	queue->count++;
 
-	pthread_cond_signal(&queue->changed);
+	pthread_cond_broadcast(&queue->changed);
 	pthread_mutex_unlock(&queue->lock);
 }
 
@@ -87,14 +87,14 @@ long queue_get(struct queue *queue)
 
 	pthread_mutex_lock(&queue->lock);
 
-	if (queue->count == 0)
+	while (queue->count == 0)
 		pthread_cond_wait(&queue->changed, &queue->lock);
 
 	item = queue->items[queue->head];
 	queue->head = (queue->head + 1) % queue->capacity;
 	queue->count--;
 
-	pthread_cond_signal(&queue->changed);
+	pthread_cond_broadcast(&queue->changed);
 	pthread_mutex_unlock(&queue->lock);
 
 	return item;
