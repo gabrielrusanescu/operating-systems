@@ -36,6 +36,13 @@
  * its part of the string. Use the thread-scaling demo as a starting point.
  */
 
+
+struct part{
+	char *start;
+	size_t len, offset;
+	const char* key;
+};
+
 /* Seconds since some fixed point in the past; only differences mean anything. */
 static double now(void)
 {
@@ -247,18 +254,24 @@ static void explain_failure(const char *text, size_t size, const char *key)
  * always due the first byte of the key.  Change the function so that it can
  * be told where in the string its buffer starts.
  */
-static void xor_buffer(char *buf, size_t len, const char *key)
+static void xor_buffer(char *buf, size_t len, size_t offset, const char *key)
 {
 	size_t klen = strlen(key);
 	size_t i;
 
 	for (i = 0; i < len; i++)
-		buf[i] ^= key[i % klen];
+		buf[i] ^= key[(offset+i) % klen];
 }
 
 /*
  * TODO 3: write the function every thread runs: encrypt its own part.
  */
+
+void *encrypt(void *arg){
+	struct part *p = arg;
+	xor_buffer(p->start, p->len, p->offset, p->key);
+	return NULL;
+}
 
 int main(int argc, char *argv[])
 {
@@ -267,6 +280,10 @@ int main(int argc, char *argv[])
 	const char *key;
 	size_t size;
 	char *text;
+	pthread_t threads[MAX_THREADS];
+	struct part parts[MAX_THREADS];
+	size_t chunk;
+	int i;
 
 	if (argc != 3 && argc != 4) {
 		fprintf(stderr, "Usage: %s <key> <threads> [size]\n", argv[0]);
@@ -305,8 +322,20 @@ int main(int argc, char *argv[])
 	 * over.
 	 * TODO 5: start one thread per part, and wait for all of them.
 	 */
-	xor_buffer(text, size, key);
+	//xor_buffer(text, size, key);
 
+	//t_end = now();
+
+	chunk = size / nthreads;
+	for (i = 0; i < nthreads; i++) {
+		parts[i].offset = i * chunk;
+		parts[i].start = text + parts[i].offset;
+		parts[i].len = (i == nthreads - 1) ? size - parts[i].offset : chunk;
+		parts[i].key = key;
+		pthread_create(&threads[i], NULL, encrypt, &parts[i]);
+	}
+	for (i = 0; i < nthreads; i++)
+		pthread_join(threads[i], NULL);
 	t_end = now();
 
 	printf("encrypted %s, %d thread(s), %.3f s\n", size_str(size), nthreads,
@@ -318,7 +347,7 @@ int main(int argc, char *argv[])
 	 * be the original again.
 	 */
 	rc = !check_text(text, size);
-	xor_buffer(text, size, key);
+	xor_buffer(text, size, 0, key);
 	rc = rc && check_text(text, size);
 	printf("round trip: %s\n", rc ? "ok" : "FAILED");
 
