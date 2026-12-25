@@ -23,6 +23,9 @@ static int rounds = NUM_ROUNDS;
  * TODO 1: declare what the threads share: a variable that says whose turn
  * it is, a mutex that protects it, and a condition variable to wait on.
  */
+int turn = 0;
+pthread_mutex_t lock;
+pthread_cond_t cond;
 
 static void *print_number(void *arg)
 {
@@ -34,6 +37,9 @@ static void *print_number(void *arg)
 		 * TODO 2: wait until it is this thread's turn.  Decide between
 		 * `if` and `while` around pthread_cond_wait().
 		 */
+		pthread_mutex_lock(&lock);
+		while(turn != id)
+			pthread_cond_wait(&cond, &lock);
 
 		printf("%d%s", id + 1, id == NUM_THREADS - 1 ? "\n" : " ");
 
@@ -42,6 +48,9 @@ static void *print_number(void *arg)
 		 * threads that are waiting.  Decide between
 		 * pthread_cond_signal() and pthread_cond_broadcast().
 		 */
+		turn = (turn+1)%NUM_THREADS;
+		pthread_cond_broadcast(&cond);
+		pthread_mutex_unlock(&lock);
 	}
 
 	return NULL;
@@ -55,7 +64,8 @@ int main(int argc, char *argv[])
 
 	if (argc > 1)
 		rounds = atoi(argv[1]);
-
+	pthread_mutex_init(&lock, NULL);
+	pthread_cond_init(&cond, NULL);
 	for (i = 0; i < NUM_THREADS; i++) {
 		rc = pthread_create(&threads[i], NULL, print_number, (void *)i);
 		if (rc != 0) {
@@ -66,6 +76,7 @@ int main(int argc, char *argv[])
 
 	for (i = 0; i < NUM_THREADS; i++)
 		pthread_join(threads[i], NULL);
-
+	pthread_mutex_destroy(&lock);
+	pthread_cond_destroy(&cond);
 	return 0;
 }
