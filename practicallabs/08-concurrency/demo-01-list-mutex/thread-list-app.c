@@ -30,7 +30,7 @@ static struct int_list *head;
  * TODO 1: Declare a mutex that protects the whole list: the head, every
  * node and the size.
  */
-
+pthread_mutex_t mutex;
 /*
  * Each thread does NUM_ROUNDS random actions.
  * The random numbers come from a seed each thread owns: nothing to share.
@@ -48,7 +48,7 @@ static void *thread_fn(void *arg)
 		/* Create random action. */
 		action = rand_r(&seed) % NO_ACTION;
 		item = rand_r(&seed) % MAX_ITEM;
-
+		pthread_mutex_lock(&mutex);
 		/*
 		 * TODO 2: Lock the mutex before the first statement that uses the
 		 * list, and unlock it after the last one.  Decide whether reading
@@ -56,7 +56,6 @@ static void *thread_fn(void *arg)
 		 */
 		size = list_get_size(head);
 		pos = size ? rand_r(&seed) % size : 0;
-
 		switch (action) {
 		case ADD_ITEM:
 			list_add_item(head, item);
@@ -76,6 +75,7 @@ static void *thread_fn(void *arg)
 		default:
 			break;
 		}
+		pthread_mutex_unlock(&mutex);
 	}
 
 	return NULL;
@@ -95,7 +95,7 @@ int main(void)
 	/* Initialize list to 1024 items. */
 	for (i = 0; i < 1024; i++)
 		list_add_item(head, rand_r(&seed) % MAX_ITEM);
-
+	pthread_mutex_init(&mutex, NULL);
 	for (i = 0; i < NUM_THREADS; i++) {
 		rc = pthread_create(th + i, NULL, thread_fn, (void *) (seed + i));
 		DIE(rc != 0, "pthread_create");
@@ -108,6 +108,6 @@ int main(void)
 
 	printf("size kept by the list: %zu, nodes found by walking it: %zu\n",
 	       list_get_size(head), list_count_items(head));
-
+	pthread_mutex_destroy(&mutex);
 	return 0;
 }
