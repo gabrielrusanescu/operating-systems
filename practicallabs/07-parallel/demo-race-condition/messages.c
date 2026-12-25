@@ -26,7 +26,7 @@ static int log_fd;
 /*
  * TODO 1: declare a mutex to keep the three writes of a message together.
  */
-
+pthread_mutex_t mutex;
 /* How many messages each thread writes; set once, before the threads start. */
 static long messages;
 
@@ -55,9 +55,11 @@ static void *write_messages(void *arg)
 		 * thread may write between the first and the last.  Lock the
 		 * mutex before them and unlock it after.
 		 */
+		pthread_mutex_lock(&mutex);
 		put(who);
 		put(": message ");
 		put(num);
+		pthread_mutex_unlock(&mutex);
 	}
 
 	return NULL;
@@ -124,7 +126,7 @@ int main(int argc, char *argv[])
 	 * TODO 2: initialize the mutex, before any thread can use it, and
 	 * destroy it once the threads are gone.
 	 */
-
+	pthread_mutex_init(&mutex, NULL);
 	for (i = 0; i < nthreads; i++) {
 		rc = pthread_create(&threads[i], NULL, write_messages, (void *) i);
 		if (rc != 0) {
@@ -136,6 +138,7 @@ int main(int argc, char *argv[])
 	for (i = 0; i < nthreads; i++)
 		pthread_join(threads[i], NULL);
 
+	pthread_mutex_destroy(&mutex);
 	close(log_fd);
 
 	printf("messages written: %ld\n", nthreads * messages);
