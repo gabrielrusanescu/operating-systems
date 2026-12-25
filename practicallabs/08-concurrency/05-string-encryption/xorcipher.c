@@ -58,16 +58,19 @@ static void *encrypt_blocks(void *arg)
 	size_t pos, len;
 
 	for (;;) {
+		pthread_mutex_lock(&job->lock);
 		pos = job->next;
+		job->next = pos+BLOCK;
+		pthread_mutex_unlock(&job->lock);
 		if (pos >= job->size)
 			break;
 
 		len = job->size - pos < BLOCK ? job->size - pos : BLOCK;
 
-		pthread_mutex_lock(&job->lock);
+//		pthread_mutex_lock(&job->lock);
 		xor_buffer(job->text + pos, len, pos, job->key);
-		job->next = pos + BLOCK;
-		pthread_mutex_unlock(&job->lock);
+		//job->next = pos + BLOCK;
+//		pthread_mutex_unlock(&job->lock);
 	}
 
 	return NULL;
