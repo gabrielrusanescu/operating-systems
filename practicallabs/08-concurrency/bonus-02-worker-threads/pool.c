@@ -33,6 +33,8 @@ struct pool {
 	int stop;		/* the pool is being destroyed             */
 	pthread_mutex_t lock;	/* protects the queue and `stop`           */
 	pthread_cond_t has_work;	/* where the workers wait         */
+	size_t pending;
+	pthread_cond_t done;
 };
 
 /*
@@ -58,10 +60,15 @@ static void *worker(void *arg)
 		pool->head = task->next;
 		if (pool->head == NULL)
 			pool->tail = NULL;
-
+		pthread_mutex_unlock(&pool->lock);
 		task->fn(task->arg);
 		free(task);
+		pthread_mutex_lock(&pool->lock);
+		pool->pending--;
+		if (pool->pending == 0)
+			pthread_cond_broadcast(&pool->done);
 		pthread_mutex_unlock(&pool->lock);
+
 	}
 
 	return NULL;
@@ -88,7 +95,8 @@ struct pool *pool_create(int nworkers)
 	pool->stop = 0;
 	pthread_mutex_init(&pool->lock, NULL);
 	pthread_cond_init(&pool->has_work, NULL);
-
+	pool->pending = 0;
+	pthread_cond_init(&pool->done, NULL);
 	for (i = 0; i < nworkers; i++)
 		pthread_create(&pool->threads[i], NULL, worker, pool);
 
@@ -112,6 +120,7 @@ void pool_submit(struct pool *pool, void (*fn)(void *arg), void *arg)
 	else
 		pool->tail->next = task;
 	pool->tail = task;
+	pool->pending++;
 	pthread_cond_signal(&pool->has_work);
 	pthread_mutex_unlock(&pool->lock);
 }
@@ -124,8 +133,14 @@ void pool_submit(struct pool *pool, void (*fn)(void *arg), void *arg)
  */
 void pool_wait(struct pool *pool)
 {
+	pthread_mutex_lock(&pool->lock);
+    while (pool->pending > 0)
+        pthread_cond_wait(&pool->done, &pool->lock);
+    pthread_mutex_unlock(&pool->lock);
+	/*
 	while (pool->head != NULL)
 		usleep(100);
+		*/
 }
 
 /*
@@ -134,13 +149,13 @@ void pool_wait(struct pool *pool)
 void pool_destroy(struct pool *pool)
 {
 	int i;
-
+	pthread_mutex_lock(&pool->lock);
 	pool->stop = 1;
-	pthread_cond_signal(&pool->has_work);
-
+	pthread_cond_broadcast(&pool->has_work);
+	pthread_mutex_unlock(&pool->lock);
 	for (i = 0; i < pool->nworkers; i++)
 		pthread_join(pool->threads[i], NULL);
-
+	pthread_cond_destroy(&pool->done);
 	pthread_cond_destroy(&pool->has_work);
 	pthread_mutex_destroy(&pool->lock);
 	free(pool->threads);
