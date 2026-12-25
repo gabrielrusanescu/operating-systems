@@ -81,7 +81,7 @@ int db_add(struct database *db, int id, const char *name)
 	strncpy(record.name, name, NAME_LEN - 1);
 	record.name[NAME_LEN - 1] = '\0';
 
-	pthread_rwlock_rdlock(&db->lock);
+	pthread_rwlock_wrlock(&db->lock);
 
 	if (db->count == db->capacity) {
 		size_t new_capacity = db->capacity + CHUNK;
@@ -118,9 +118,10 @@ int db_find(struct database *db, int id, struct record *out)
 	pthread_rwlock_rdlock(&db->lock);
 
 	i = find_index(db, id);
-	if (i < 0)
+	if (i < 0){
+		pthread_rwlock_unlock(&db->lock);
 		return -1;
-
+	}
 	*out = db->records[i];
 
 	pthread_rwlock_unlock(&db->lock);
@@ -136,14 +137,12 @@ int db_update(struct database *db, int id, const char *name)
 {
 	long i;
 
-	pthread_rwlock_rdlock(&db->lock);
-	i = find_index(db, id);
-	pthread_rwlock_unlock(&db->lock);
-
-	if (i < 0)
-		return -1;
-
 	pthread_rwlock_wrlock(&db->lock);
+	i = find_index(db, id);
+	if (i < 0){
+		pthread_rwlock_unlock(&db->lock);
+		return -1;
+	}
 	strncpy(db->records[i].name, name, NAME_LEN - 1);
 	db->records[i].name[NAME_LEN - 1] = '\0';
 	pthread_rwlock_unlock(&db->lock);
