@@ -83,10 +83,30 @@ static int registry_add(struct registry *reg, const char *name)
  */
 int registry_register(struct registry *reg, const char *name)
 {
+	/*
 	if (registry_contains(reg, name))
 		return 0;
 
 	return registry_add(reg, name);
+	*/
+
+	int added = 0;
+	size_t i=0;
+	pthread_mutex_lock(&reg->lock);
+	for(; i<reg->count; ++i){
+		if(strcmp(reg->names[i], name)==0){
+			pthread_mutex_unlock(&reg->lock);
+			return 0;
+		}
+	}
+	if(reg->count<MAX_NAMES){
+		strncpy(reg->names[reg->count], name, NAME_LEN-1);
+		reg->names[reg->count][NAME_LEN-1]='\0';
+		reg->count++;
+		added=1;
+	}
+	pthread_mutex_unlock(&reg->lock);
+	return added;
 }
 
 size_t registry_count(struct registry *reg)
