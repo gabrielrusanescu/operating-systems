@@ -34,6 +34,7 @@ struct database {
 	size_t count;		/* records currently in use                */
 	size_t capacity;	/* records the array can hold              */
 	/* TODO 2: the database needs a mutex of its own. */
+	pthread_mutex_t lock;
 };
 
 /* What one thread works on: a file of commands, and its own tally. */
@@ -62,6 +63,7 @@ static void db_init(struct database *db)
 	db->records = NULL;
 	db->count = 0;
 	db->capacity = 0;
+	pthread_mutex_init(&db->lock, NULL);
 }
 
 /*
@@ -74,15 +76,17 @@ static void db_init(struct database *db)
  */
 static int db_add(struct database *db, int id, const char *name)
 {
+	pthread_mutex_lock(&db->lock);
 	if (db->count == db->capacity) {
 		size_t new_capacity = db->capacity + CHUNK;
 		struct record *tmp;
 
 		/* realloc(NULL, size) behaves like malloc(size). */
 		tmp = realloc(db->records, new_capacity * sizeof(*tmp));
-		if (tmp == NULL)
+		if (tmp == NULL){
+			pthread_mutex_unlock(&db->lock);
 			return -1;
-
+		}
 		db->records = tmp;
 		db->capacity = new_capacity;
 	}
@@ -91,7 +95,7 @@ static int db_add(struct database *db, int id, const char *name)
 	strncpy(db->records[db->count].name, name, NAME_LEN - 1);
 	db->records[db->count].name[NAME_LEN - 1] = '\0';
 	db->count++;
-
+	pthread_mutex_unlock(&db->lock);
 	return 0;
 }
 
@@ -106,7 +110,7 @@ static int db_find(struct database *db, int id, struct record *out)
 {
 	int rc = -1;
 	size_t i;
-
+	pthread_mutex_lock(&db->lock);
 	for (i = 0; i < db->count; i++) {
 		if (db->records[i].id == id) {
 			*out = db->records[i];
@@ -114,7 +118,7 @@ static int db_find(struct database *db, int id, struct record *out)
 			break;
 		}
 	}
-
+	pthread_mutex_unlock(&db->lock);
 	return rc;
 }
 
@@ -133,6 +137,7 @@ static void db_summary(struct database *db)
 /* Release the array and reset to the empty state. */
 static void db_free(struct database *db)
 {
+	pthread_mutex_destroy(&db->lock);
 	free(db->records);
 	db->records = NULL;
 	db->count = 0;
@@ -211,9 +216,14 @@ int main(int argc, char *argv[])
 	 * TODO 1: start one thread per file, each running run_commands() on
 	 * its own worker, and join them all before the tallies are read.
 	 */
-	for (i = 0; i < nfiles; i++)
-		run_commands(&workers[i]);
-
+	pthread_t threads[MAX_THREADS];
+	for (i = 0; i < nfiles; i++){
+		//run_commands(&workers[i]);
+		pthread_create(&threads[i], NULL, run_commands, &workers[i]);
+	}
+	for (i = 0; i < nfiles; ++i){
+		pthread_join(threads[i], NULL);
+	}
 	adds = 0;
 	finds = 0;
 	found = 0;
