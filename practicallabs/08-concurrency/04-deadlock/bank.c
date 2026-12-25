@@ -58,12 +58,14 @@ long account_balance(struct account *account)
  */
 void bank_transfer(struct account *from, struct account *to, long amount)
 {
-	pthread_mutex_lock(&from->lock);
-	pthread_mutex_lock(&to->lock);
+	struct account *first = from < to ? from : to;
+	struct account *second = from < to ? to : from;
+	pthread_mutex_lock(&first->lock);
+	pthread_mutex_lock(&second->lock);
 
 	from->balance -= amount;
 	to->balance += amount;
 
-	pthread_mutex_unlock(&to->lock);
-	pthread_mutex_unlock(&from->lock);
+	pthread_mutex_unlock(&second->lock);
+	pthread_mutex_unlock(&first->lock);
 }
