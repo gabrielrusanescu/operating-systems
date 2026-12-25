@@ -25,7 +25,11 @@
  * TODO 1: declare a struct for what one thread works on: the file it has to
  * hash, and the place where it leaves the result for the main thread.
  */
-
+struct hash1{
+	const char* path;
+	char hex[MD5_HEX_LEN];
+	int result;
+};
 /* Seconds since some fixed point in the past; only differences mean anything. */
 static double now(void)
 {
@@ -79,7 +83,12 @@ static int read_list(const char *path, char *files[])
  * TODO 2: write the function every thread runs: hash one file with
  * md5_file().  It must not print; the main thread does.
  */
-
+static void *hash_thread(void* arg)
+{
+	struct hash1 *job = arg;
+	job->result = md5_file(job->path, job->hex);
+	return NULL;
+}
 int main(int argc, char *argv[])
 {
 	char *files[MAX_FILES];
@@ -106,6 +115,7 @@ int main(int argc, char *argv[])
 	 * TODO 4: join every thread, and print its result here, in the main
 	 * thread, in the order of the list.
 	 */
+	/*
 	failed = 0;
 	for (i = 0; i < nfiles; i++) {
 		if (md5_file(files[i], hex) < 0)
@@ -113,7 +123,21 @@ int main(int argc, char *argv[])
 		else
 			printf("%s  %s\n", hex, files[i]);
 	}
-
+	*/
+	pthread_t threads[MAX_FILES];
+	struct hash1 jobs[MAX_FILES];
+	for (i = 0; i < nfiles; i++) {
+		jobs[i].path = files[i];
+		pthread_create(&threads[i], NULL, hash_thread, &jobs[i]);
+	}
+	failed = 0;
+	for (i = 0; i < nfiles; i++) {
+		pthread_join(threads[i], NULL);
+		if (jobs[i].result < 0)
+			failed++;
+		else
+			printf("%s  %s\n", jobs[i].hex, files[i]);
+	}
 	t_end = now();
 
 	/* On standard error, so that the hashes alone can be compared. */
