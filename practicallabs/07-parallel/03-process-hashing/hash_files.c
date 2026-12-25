@@ -94,13 +94,28 @@ int main(int argc, char *argv[])
 	 * If `execlp()` returns, it has failed: the child must end there,
 	 * with `_exit()`, and not go on with the parent's loop.
 	 */
-
+	for(i = 0; i < nfiles; ++i){
+		pids[i] = fork();
+		if(pids[i] == -1){
+			perror("fork fail");
+			continue;
+		}
+		if(pids[i] == 0){
+			execlp("md5sum", "md5sum", files[i], (char *)NULL);
+			perror("execlp");
+			_exit(1);
+		}
+	}
 	/*
 	 * TODO 2: wait for every child.  Count in `failed` the ones that did
 	 * not exit with status 0.
 	 */
 	failed = 0;
-
+	for(i = 0; i < nfiles; ++i){
+		int status;
+		waitpid(pids[i], &status, 0);
+		if(!WIFEXITED(status) || WEXITSTATUS(status) != 0) failed++;
+	}
 	t_end = now();
 
 	/* On standard error, so that the hashes alone can be piped to `sort`. */
