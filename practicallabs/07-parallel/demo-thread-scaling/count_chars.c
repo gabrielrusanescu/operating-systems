@@ -79,12 +79,22 @@ static size_t count_char(const char *buf, size_t len, char c)
  * in the region.
  */
 
+void *count_region(void *arg){
+	struct region *r = arg;
+	r->count = count_char(r->start, r->len, TARGET);
+	return NULL;
+}
+
 int main(int argc, char *argv[])
 {
 	double t_start, t_filled, t_counted;
 	size_t size, total;
+	struct region regions[MAX_THREADS];
 	int nthreads;
 	char *buf;
+	pthread_t threads[MAX_THREADS];
+	size_t chunk;
+	int rc, t;
 
 	if (argc != 2 && argc != 3) {
 		fprintf(stderr, "Usage: %s <threads> [size-in-MiB]\n", argv[0]);
@@ -123,9 +133,26 @@ int main(int argc, char *argv[])
 	 * TODO 3: start one thread per region.
 	 * TODO 4: join every thread, and add its count to `total`.
 	 */
-	total = count_char(buf, size, TARGET);
+	chunk = size / (size_t) nthreads;
+	for (t = 0; t < nthreads; ++t){
+		regions[t].start = buf + (size_t) t*chunk;
+		regions[t].len = (t==nthreads-1)?(size-(size_t)t*chunk):chunk;
+	}
+	for(t=0; t<nthreads; ++t){
+		rc = pthread_create(&threads[t], NULL, count_region, &regions[t]);
+		if(rc != 0){
+			fprintf(stderr, "%s", strerror(rc));
+			return -1;
+		}
+	}
+	/*total = count_char(buf, size, TARGET);
+	*/
+	total = 0;
+	for (t = 0; t < nthreads; t++) {
+		pthread_join(threads[t], NULL);
+		total += regions[t].count;
+	}
 	t_counted = now();
-
 	printf("'%c' occurs %zu times in %zu MiB\n", TARGET, total, size / MIB);
 	printf("fill:  %.3f s, 1 thread\n", t_filled - t_start);
 	printf("count: %.3f s, %d thread(s)\n", t_counted - t_filled, nthreads);
