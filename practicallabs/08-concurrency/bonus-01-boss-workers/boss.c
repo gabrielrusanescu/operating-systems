@@ -37,13 +37,13 @@ static void *worker(void *arg)
 		pthread_mutex_lock(&lock);
 		while (!desk_full && !stop)
 			pthread_cond_wait(&changed, &lock);
-		if (stop) {
+		if (!desk_full && stop) {
 			pthread_mutex_unlock(&lock);
 			break;
 		}
 		item = desk;
 		desk_full = 0;
-		pthread_cond_signal(&changed);
+		pthread_cond_broadcast(&changed);
 		pthread_mutex_unlock(&lock);
 
 		do_work(item);
@@ -81,13 +81,13 @@ void boss_run(void (*work)(int item), int nitems, int nworkers)
 			pthread_cond_wait(&changed, &lock);
 		desk = i;
 		desk_full = 1;
-		pthread_cond_signal(&changed);
+		pthread_cond_broadcast(&changed);
 		pthread_mutex_unlock(&lock);
 	}
 
 	pthread_mutex_lock(&lock);
 	stop = 1;
-	pthread_cond_signal(&changed);
+	pthread_cond_broadcast(&changed);
 	pthread_mutex_unlock(&lock);
 
 	for (i = 0; i < nworkers; i++)
