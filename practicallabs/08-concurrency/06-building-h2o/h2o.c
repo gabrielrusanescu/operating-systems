@@ -38,7 +38,7 @@ void h2o_init(void)
  */
 static void form(void)
 {
-	if (waiting_h >= 2 && waiting_o >= 1) {
+	if (tickets_h == 0 && tickets_o == 0 && waiting_h >= 2 && waiting_o >= 1) {
 		waiting_h -= 2;
 		waiting_o -= 1;
 		tickets_h += 2;
@@ -60,10 +60,10 @@ void hydrogen(void)
 	form();
 	while (tickets_h == 0)
 		pthread_cond_wait(&changed, &lock);
-	tickets_h--;
-	pthread_mutex_unlock(&lock);
-
 	release_hydrogen();
+	tickets_h--;
+	form();
+	pthread_mutex_unlock(&lock);
 }
 
 void oxygen(void)
@@ -73,8 +73,8 @@ void oxygen(void)
 	form();
 	while (tickets_o == 0)
 		pthread_cond_wait(&changed, &lock);
-	tickets_o--;
-	pthread_mutex_unlock(&lock);
-
 	release_oxygen();
+	tickets_o--;
+	form();
+	pthread_mutex_unlock(&lock);
 }
