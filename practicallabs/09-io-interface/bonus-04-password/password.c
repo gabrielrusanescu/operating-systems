@@ -23,29 +23,12 @@
  */
 static int read_password(const char *prompt, char *password, size_t size)
 {
-	int rc = 0;
-
-	/* No newline after the prompt, so nothing would send it by itself. */
-	fputs(prompt, stdout);
-	fflush(stdout);
-
-	/*
-	 * TODO 1: get the settings of the terminal behind the standard
-	 * input, and keep them.
-	 * TODO 2: give the terminal the same settings with the echo off.
-	 */
-
-	if (fgets(password, size, stdin) == NULL)
-		rc = -1;
-	else
-		password[strcspn(password, "\n")] = '\0';
-
-	/*
-	 * TODO 3: give the terminal its settings back, whatever fgets() did.
-	 * The Enter that ended the password was not shown either.
-	 */
-
-	return rc;
+	char *p = getpass(prompt);
+	if (p == NULL)
+		return -1;
+	strncpy(password, p, size - 1);
+	password[size - 1] = '\0';
+	return 0;
 }
 
 int main(void)
