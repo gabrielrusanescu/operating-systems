@@ -52,29 +52,34 @@ int main(int argc, char *argv[])
 	 */
 	if (offset != 0)
 		fprintf(stderr, "the offset %ld is not used yet\n", offset);
-
+	if (fseek(in, offset, offset<0 ? SEEK_END : SEEK_SET) != 0) {
+        perror("fseek");
+        fclose(in);
+        return -1;
+    }
 	/*
 	 * TODO 2: `pos` is the offset printed in front of a line, counted
 	 * from the start of the file. Use ftell() to find the offset when
 	 * you move it from the end of the file (i.e. when you receive a
 	 * negative number as an argument)
 	 */
-	pos = 0;
-
+//	pos = 0;
+	pos = ftell(in);
 	/*
 	 * The loop of the first demo.
 	 *
 	 * TODO 3: make it stop after `length` bytes.  The last line of the
 	 * part may be a short one, in the middle of the file.
 	 */
-	while ((n = fread(data, 1, BYTES_PER_LINE, in)) > 0) {
+	while (length > 0 && (n = fread(data, 1, length < BYTES_PER_LINE ? length : BYTES_PER_LINE, in)) > 0) {
 		len = format_line(line, pos, data, n);
-		if (fwrite(line, 1, len, stdout) != len) {
-			perror("fwrite");
-			fclose(in);
-			return -1;
-		}
-		pos += n;
+        if (fwrite(line, 1, len, stdout) != len) {
+            perror("fwrite");
+            fclose(in);
+            return -1;
+        }
+        pos += n;
+        length -= n;
 	}
 
 	if (ferror(in)) {
