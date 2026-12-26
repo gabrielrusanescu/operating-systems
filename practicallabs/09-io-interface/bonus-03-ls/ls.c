@@ -28,11 +28,32 @@
  */
 static void mode_string(mode_t mode, char *str)
 {
-	int i;
+	if (S_ISREG(mode))
+		str[0] = '-';
+	else if (S_ISDIR(mode))
+		str[0] = 'd';
+	else if (S_ISLNK(mode))
+		str[0] = 'l';
+	else if (S_ISCHR(mode))
+		str[0] = 'c';
+	else if (S_ISBLK(mode))
+		str[0] = 'b';
+	else if (S_ISFIFO(mode))
+		str[0] = 'p';
+	else if (S_ISSOCK(mode))
+		str[0] = 's';
+	else
+		str[0] = '?';
 
-	str[0] = S_ISDIR(mode) ? 'd' : '?';
-	for (i = 1; i < MODE_LEN - 1; i++)
-		str[i] = '?';
+	str[1] = (mode & S_IRUSR) ? 'r' : '-';
+	str[2] = (mode & S_IWUSR) ? 'w' : '-';
+	str[3] = (mode & S_IXUSR) ? 'x' : '-';
+	str[4] = (mode & S_IRGRP) ? 'r' : '-';
+	str[5] = (mode & S_IWGRP) ? 'w' : '-';
+	str[6] = (mode & S_IXGRP) ? 'x' : '-';
+	str[7] = (mode & S_IROTH) ? 'r' : '-';
+	str[8] = (mode & S_IWOTH) ? 'w' : '-';
+	str[9] = (mode & S_IXOTH) ? 'x' : '-';
 	str[MODE_LEN - 1] = '\0';
 }
 
@@ -41,7 +62,8 @@ int main(int argc, char *argv[])
 	char mode[MODE_LEN];
 	const char *dirname;
 	struct stat st;
-
+	struct dirent *ent;
+	DIR *dir;
 	if (argc > 2) {
 		fprintf(stderr, "Usage: %s [directory]\n", argv[0]);
 		exit(EXIT_FAILURE);
@@ -52,13 +74,18 @@ int main(int argc, char *argv[])
 	 * TODO 2: open the directory and go through its entries, with
 	 * opendir(), readdir() and closedir().  Print the name of each.
 	 */
-
+	dir = opendir(dirname);
+	if (dir == NULL) {
+		perror(dirname);
+		return -1;
+	}
 	/*
 	 * TODO 3: ask about every entry what is asked here about the
 	 * directory, and print a line like this one for each.  An entry is a
 	 * name inside the directory, and a symbolic link is an entry of its
 	 * own, not the file it points to.
 	 */
+	 /*
 	if (lstat(dirname, &st) < 0) {
 		perror(dirname);
 		return -1;
@@ -66,6 +93,22 @@ int main(int argc, char *argv[])
 
 	mode_string(st.st_mode, mode);
 	printf("%s %10jd %s\n", mode, (intmax_t) st.st_size, dirname);
+	*/
+	while ((ent = readdir(dir)) != NULL) {
+		char path[PATH_MAX];
+		int n = snprintf(path, sizeof(path), "%s/%s", dirname, ent->d_name);
 
+		if (n < 0 || (size_t)n >= sizeof(path)) {
+			fprintf(stderr, "%s/%s: path prea lung\n", dirname, ent->d_name);
+			continue;
+		}
+		if (lstat(path, &st) < 0) {
+			perror(path);
+			continue;
+		}
+		mode_string(st.st_mode, mode);
+		printf("%s %10jd %s\n", mode, (intmax_t) st.st_size, ent->d_name);
+	}
+	closedir(dir);
 	return 0;
 }
