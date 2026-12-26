@@ -39,9 +39,10 @@ struct record {
  * still needed, and what the database has to hold on to instead.
  */
 struct database {
-	struct record *records;	/* heap array of `capacity` records        */
+	//struct record *records;	/* heap array of `capacity` records        */
+	int fd;
 	size_t count;		/* records currently in use                */
-	size_t capacity;	/* records the array can hold              */
+	//size_t capacity;	/* records the array can hold              */
 	pthread_mutex_t lock;	/* protects the three above                */
 };
 
@@ -76,11 +77,22 @@ static double now(void)
  */
 static int db_open(struct database *db, const char *path)
 {
-	printf("%s: not used yet, the records are kept in memory\n", path);
+	off_t end;
 
-	db->records = NULL;
-	db->count = 0;
-	db->capacity = 0;
+	db->fd = open(path, O_RDWR | O_CREAT, 0666);
+	if (db->fd < 0) {
+		perror("open");
+		return -1;
+	}
+
+	end = lseek(db->fd, 0, SEEK_END);
+	if (end < 0 || end % (off_t)sizeof(struct record) != 0) {
+		fprintf(stderr, "%s: invalid database size\n", path);
+		close(db->fd);
+		return -1;
+	}
+
+	db->count = (size_t)end / sizeof(struct record);
 	pthread_mutex_init(&db->lock, NULL);
 
 	return 0;
@@ -99,33 +111,21 @@ static int db_add(struct database *db, int id, const char *name)
 {
 	struct record record;
 	int rc = 0;
-
-	/* Build the record first, in a local variable, outside the lock. */
+	memset(&record, 0, sizeof(record));
 	record.id = id;
 	strncpy(record.name, name, NAME_LEN - 1);
-	record.name[NAME_LEN - 1] = '\0';
-
 	pthread_mutex_lock(&db->lock);
-
-	if (db->count == db->capacity) {
-		size_t new_capacity = db->capacity + CHUNK;
-		struct record *tmp;
-
-		tmp = realloc(db->records, new_capacity * sizeof(*tmp));
-		if (tmp == NULL) {
-			rc = -1;
-			goto out;
-		}
-
-		db->records = tmp;
-		db->capacity = new_capacity;
+	if (lseek(db->fd, 0, SEEK_END) < 0) {
+		rc = -1;
+		goto out;
 	}
-
-	db->records[db->count] = record;
+	if (write(db->fd, &record, sizeof(record)) != (ssize_t)sizeof(record)) {
+		rc = -1;
+		goto out;
+	}
 	db->count++;
 
 out:
-	/* One way out of the function, so that the lock is always released. */
 	pthread_mutex_unlock(&db->lock);
 
 	return rc;
@@ -141,19 +141,23 @@ out:
  */
 static int db_find(struct database *db, int id, struct record *out)
 {
+	struct record rec;
 	int rc = -1;
 	size_t i;
-
 	pthread_mutex_lock(&db->lock);
-
+	if (lseek(db->fd, 0, SEEK_SET) < 0)
+		goto out;
 	for (i = 0; i < db->count; i++) {
-		if (db->records[i].id == id) {
-			*out = db->records[i];
+		if (read(db->fd, &rec, sizeof(rec)) != (ssize_t)sizeof(rec))
+			break;
+		if (rec.id == id) {
+			*out = rec;
 			rc = 0;
 			break;
 		}
 	}
 
+out:
 	pthread_mutex_unlock(&db->lock);
 
 	return rc;
@@ -167,10 +171,13 @@ static int db_find(struct database *db, int id, struct record *out)
  */
 static int db_close(struct database *db)
 {
-	free(db->records);
+	int rc = 0;
+	if (fsync(db->fd) < 0)
+		rc = -1;
+	if (close(db->fd) < 0)
+		rc = -1;
 	pthread_mutex_destroy(&db->lock);
-
-	return 0;
+	return rc;
 }
 
 /*
