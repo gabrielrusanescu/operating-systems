@@ -9,6 +9,9 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #define LINE_LEN	256
 
@@ -72,6 +75,9 @@ static int ask_all(FILE *to_bc, FILE *from_bc)
 
 int main(void)
 {
+	int to_bc[2];
+	int from_bc[2];
+	pid_t pid;
 	FILE *out = NULL;
 	FILE *in = NULL;
 	int largest;
@@ -80,9 +86,18 @@ int main(void)
 	 * TODO 1: create two pipes. A pipe carries data one way, so you need
 	 * one for the formulas (to bc) and one for the results (from bc).
 	 */
-
+	if (pipe(to_bc) < 0) {
+		perror("pipe");
+		return -1;
+	}
+	if (pipe(from_bc) < 0) {
+		perror("pipe");
+		close(to_bc[0]);
+		close(to_bc[1]);
+		return -1;
+	}
 	/* TODO 2: create a child with fork(). */
-
+	pid = fork();
 	/*
 	 * TODO 3: in the child:
 	 *   - make the read end of the first pipe the standard input;
@@ -91,7 +106,19 @@ int main(void)
 	 *   - run bc: execlp("bc", "bc", "-l", (char *) NULL);
 	 *   - if execlp() returns, print a message and call _exit(127).
 	 */
-
+	if (pid == 0) {
+		if (dup2(to_bc[0], STDIN_FILENO) < 0 || dup2(from_bc[1], STDOUT_FILENO) < 0) {
+			perror("dup2");
+			_exit(127);
+		}
+		close(to_bc[0]);
+		close(to_bc[1]);
+		close(from_bc[0]);
+		close(from_bc[1]);
+		execlp("bc", "bc", "-l", (char *) NULL);
+		perror("bc");
+		_exit(127);
+	}
 	/*
 	 * TODO 4: in the parent:
 	 *   - close the two ends that the child uses;
@@ -99,7 +126,10 @@ int main(void)
 	 *     `out` to write the formulas ("w"), `in` to read the results
 	 *     ("r").
 	 */
-
+	close(to_bc[0]);
+	close(from_bc[1]);
+	out = fdopen(to_bc[1], "w");
+	in = fdopen(from_bc[0], "r");
 	if (out == NULL || in == NULL) {
 		fprintf(stderr, "the pipes to bc are not there yet\n");
 		return -1;
@@ -111,7 +141,12 @@ int main(void)
 	 * TODO 5: close `out` and `in` with fclose(), then wait for the
 	 * child with waitpid(). bc ends when its input is closed.
 	 */
-
+	fclose(out);
+	fclose(in);
+	if (waitpid(pid, NULL, 0) < 0) {
+		perror("waitpid");
+		return -1;
+	}
 	if (largest < 0)
 		return -1;
 
