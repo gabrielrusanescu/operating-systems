@@ -36,15 +36,22 @@ int main(int argc, char *argv[])
 	 * Until you do the TODOs, there is no pipe and no child: fds[0] is
 	 * the standard input, and the program works as `df -P | ./df_pipe`.
 	 */
-	fprintf(stderr, "not running '%s' yet: reading the standard input\n",
-		command[0]);
+	//fprintf(stderr, "not running '%s' yet: reading the standard input\n", command[0]);
 
 	/*
 	 * TODO 1: create a pipe in `fds` with pipe(), then create a child
 	 * with fork() and keep the result in `pid`. Check both calls.
 	 * fds[0] is the end you read from, fds[1] the end you write to.
 	 */
-
+	if(pipe(fds)<0){
+		perror("pipe"); return -1;
+	}
+	pid = fork();
+	if(pid<0){
+		perror("fork)");
+		close(fds[0]); close(fds[1]);
+		return -1;
+	}
 	/*
 	 * TODO 2: in the child (pid == 0):
 	 *   - close the read end: the child does not read from the pipe;
@@ -54,12 +61,19 @@ int main(int argc, char *argv[])
 	 *   - if execvp() returns, it failed: print a message with perror()
 	 *     and end the child with _exit(127).
 	 */
-
+	if(pid==0){
+		close(fds[0]);
+		dup2(fds[1], STDOUT_FILENO);
+		close(fds[1]);
+		execvp(command[0], command);
+		perror("execvp");
+		_exit(127);
+	}
 	/*
 	 * TODO 3: in the parent, close the write end. The parent does not
 	 * write to the pipe.
 	 */
-
+	close(fds[1]);
 	/* From here on, as in the first demo. */
 	in = fdopen(fds[0], "r");
 	if (in == NULL) {
