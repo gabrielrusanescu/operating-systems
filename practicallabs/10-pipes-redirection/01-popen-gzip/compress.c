@@ -59,6 +59,9 @@ static void print_size(const char *path)
 
 int main(int argc, char *argv[])
 {
+	char command[4096];
+	FILE *out;
+	int status;
 	if (argc > 2) {
 		fprintf(stderr, "Usage: %s [output.gz]\n", argv[0]);
 		exit(EXIT_FAILURE);
@@ -80,22 +83,45 @@ int main(int argc, char *argv[])
 	 *
 	 * popen() gives the line to a shell, and the shell does the `>`.
 	 */
-
+	if(snprintf(command, sizeof(command), "gzip -c > %s", argv[1]) >= (int)sizeof(command)){
+		fprintf(stdout, "nume prea lung");
+		return -1;
+	}
 	/*
 	 * TODO 2: start the command with popen(), for writing ("w"), and
 	 * check the result.
 	 */
+	out = popen(command, "w");
+	if(out == NULL){
+		perror("open");
+		return -1;
+	}
 
 	/*
 	 * TODO 3: write the log to the FILE that popen() returned, with
 	 * write_log(), and check what it returns.
 	 */
 
+	if(write_log(out)<0){
+		perror("writelog");
+		pclose(out);
+		return -1;
+	}
+
 	/*
 	 * TODO 4: close the FILE with pclose() and check the status, as in
 	 * the first demo. If the command failed, print a message and return
 	 * -1.
 	 */
+	 status = pclose(out);
+	 if(status==-1){
+		perror("pclose):");
+		return -1;
+	 }
+	 if(!WIFEXITED(status) || WEXITSTATUS(status)!=0){
+		fprintf(stdout, "fail %s", command);
+		return -1;
+	 }
 
 	/* The size of the compressed file, once the command has ended. */
 	print_size(argv[1]);
