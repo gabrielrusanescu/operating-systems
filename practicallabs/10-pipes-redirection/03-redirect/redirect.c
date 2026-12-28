@@ -14,9 +14,12 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <fcntl.h>
+
 
 int main(int argc, char *argv[])
 {
+	int fd;
 	pid_t pid;
 	int status;
 
@@ -43,22 +46,33 @@ int main(int argc, char *argv[])
 		 * Create it if it does not exist, and empty it if it does.
 		 * If open() fails, print a message and call _exit(127).
 		 */
-
+		fd = open(argv[1], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+		if (fd < 0) {
+				perror(argv[1]);
+				_exit(127);
+		}
 		/*
 		 * TODO 2: make the file the standard output and the standard
 		 * error, with two calls to dup2(). Then close the descriptor
 		 * that open() returned: the command does not need it.
 		 */
-
+		if (dup2(fd, STDOUT_FILENO) < 0 || dup2(fd, STDERR_FILENO) < 0) {
+			perror("dup2");
+			_exit(127);
+		}
+		close(fd);
 		/*
 		 * TODO 3: run the command with execvp(). The name of the
 		 * command is argv[2], and its argument array starts at
 		 * argv + 2. If execvp() returns, it failed: print a message
 		 * with perror() and call _exit(127).
 		 */
-
-		fprintf(stderr, "%s: not run yet\n", argv[2]);
+		 execvp(argv[2], argv + 2);
+		perror(argv[2]);
 		_exit(127);
+
+		//fprintf(stderr, "%s: not run yet\n", argv[2]);
+		//_exit(127);
 	}
 
 	if (waitpid(pid, &status, 0) < 0) {
@@ -72,5 +86,9 @@ int main(int argc, char *argv[])
 	 * ended it, return 128 + WTERMSIG(status), as the shell does.
 	 */
 
-	return 0;
+	if (WIFEXITED(status))
+		return WEXITSTATUS(status);
+	if (WIFSIGNALED(status))
+		return 128 + WTERMSIG(status);
+	return -1;
 }
