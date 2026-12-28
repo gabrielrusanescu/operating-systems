@@ -38,9 +38,13 @@ int main(int argc, char *argv[])
 	 *
 	 *     df -P | ./df_popen
 	 */
-	fprintf(stderr, "not running '%s' yet: reading the standard input\n",
-		command);
-	in = stdin;
+	//fprintf(stderr, "not running '%s' yet: reading the standard input\n",	command);
+	//in = stdin;
+	in = popen(command, "r");
+	if(in==NULL){
+		perror("popen");
+		return -1;
+	}
 
 	/* What the command prints is read like a file. */
 	count = read_usage(in, &fullest);
@@ -49,7 +53,8 @@ int main(int argc, char *argv[])
 	 * TODO 2: close `in` with pclose(), not with fclose(), and keep what
 	 * it returns in `status`. pclose() also waits for the command.
 	 */
-	status = 0;
+	//status = 0;
+	status = pclose(in);
 
 	/*
 	 * TODO 3: check `status`. It is -1 if pclose() failed. Otherwise it
@@ -57,9 +62,17 @@ int main(int argc, char *argv[])
 	 * command did not exit with status 0, print a message that includes
 	 * the status and return -1.
 	 */
-	if (status != 0)
+	if(status==-1){
+		perror("pclose");
 		return -1;
-
+	}
+	if(!WIFEXITED(status) || WEXITSTATUS(status) != 0){
+		fprintf(stdout, "%s command failed with status %d", command, status);
+		return -1;
+	}
+	/*if (status != 0)
+		return -1;
+*/
 	if (count <= 0) {
 		fprintf(stderr, "no file system in the output\n");
 		return -1;
